@@ -29,7 +29,7 @@
         .btn-edit { background-color: #f59e0b; } .btn-edit:hover { background-color: #d97706; }
         .btn-purple { background-color: #7c3aed; } .btn-purple:hover { background-color: #6d28d9; }
         .btn-small { width: auto; padding: 5px 10px; font-size: 12px; margin-left: 4px; }
-        .btn-remove-vote { width: auto; padding: 1px 6px; font-size: 11px; background: #fee2e2; color: #b91c1c; border-radius: 4px; margin-left: 6px; font-weight: bold; }
+        .btn-remove-vote { width: auto; padding: 2px 7px; font-size: 11px; background: #fee2e2; color: #b91c1c; border-radius: 4px; margin-left: 6px; font-weight: bold; flex-shrink: 0; }
         .btn-remove-vote:hover { background: #fecaca; }
         .hidden { display: none; }
         
@@ -44,7 +44,7 @@
         .inline-row { display: flex; gap: 8px; flex-wrap: wrap; }
         .inline-row > * { flex: 1; min-width: 140px; margin: 0; }
         .status-info { font-size: 13px; padding: 10px 12px; border-radius: 6px; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; margin-bottom: 12px; word-break: break-word; }
-        .person-line { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; }
+        .person-line { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; gap: 6px; }
         .version-tag { margin-top: 16px; font-size: 11px; color: #9ca3af; text-align: center; }
     </style>
 </head>
@@ -108,7 +108,7 @@
     <div id="adminData">Lade Daten...</div>
 </div>
 
-<div class="version-tag">PR-Planung v2.1</div>
+<div class="version-tag">PR-Planung v2.2</div>
 
 <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbwvaF0vydA8Jc8FbOdBUnFzyLqFk2FH3dOiBqkNpzzTqgsli_YZILwr6uVtt9TGN0bq/exec";
@@ -122,12 +122,27 @@
         const savedTopic = localStorage.getItem("pr_ntfy_topic") || DEFAULT_NTFY_TOPIC;
         const topicInput = document.getElementById("ntfyTopicInput");
         if (topicInput) topicInput.value = savedTopic;
+
+        // Event-Delegation für alle ✕-Buttons (kein Escaping-Problem bei Namen/Termine)
+        const adminDataEl = document.getElementById("adminData");
+        if (adminDataEl) {
+            adminDataEl.addEventListener("click", (e) => {
+                const btn = e.target.closest(".btn-remove-vote");
+                if (!btn) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const person = btn.dataset.person || "";
+                const termin = btn.dataset.termin || "";
+                if (person && termin) {
+                    deleteVote(person, termin);
+                }
+            });
+        }
     });
 
     function getNtfyTopic() {
         const input = document.getElementById("ntfyTopicInput");
-        const val = (input && input.value.trim()) ? input.value.trim() : (localStorage.getItem("pr_ntfy_topic") || DEFAULT_NTFY_TOPIC);
-        return val;
+        return (input && input.value.trim()) ? input.value.trim() : (localStorage.getItem("pr_ntfy_topic") || DEFAULT_NTFY_TOPIC);
     }
 
     function saveNtfyTopic() {
@@ -214,6 +229,14 @@
         return [...dates].sort((a, b) => parseGermanDateToTimestamp(a) - parseGermanDateToTimestamp(b));
     }
 
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
     function escapeAttr(str) {
         return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
     }
@@ -243,11 +266,11 @@
         }
         let html = "";
         cachedDates.forEach(item => {
-            const noteHtml = item.note ? `<div class="date-note">${item.note}</div>` : "";
+            const noteHtml = item.note ? `<div class="date-note">${escapeHtml(item.note)}</div>` : "";
             html += `
                 <div class="admin-date-row">
                     <div>
-                        <span style="font-weight: bold;">${item.date}</span>
+                        <span style="font-weight: bold;">${escapeHtml(item.date)}</span>
                         ${noteHtml}
                     </div>
                     <div>
@@ -268,7 +291,7 @@
         let opts = "";
         cachedDates.forEach(item => {
             const label = item.note ? `${item.date} – ${item.note}` : item.date;
-            opts += `<option value="${item.date}">${label}</option>`;
+            opts += `<option value="${escapeHtml(item.date)}">${escapeHtml(label)}</option>`;
         });
         proxySel.innerHTML = opts || `<option value="">Keine Termine</option>`;
         remSel.innerHTML = opts || `<option value="">Keine Termine</option>`;
@@ -350,12 +373,25 @@
     function deleteVote(name, date) {
         showAdminStatus(`Entferne Eintrag von ${name} am ${date}...`);
         apiFetch(`?action=deleteVote&name=${encodeURIComponent(name)}&date=${encodeURIComponent(date)}`)
-            .then(res => res.json())
-            .then(() => {
-                showAdminStatus(`Eintrag von ${name} am ${date} entfernt.`);
+            .then(res => {
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                return res.text();
+            })
+            .then(txt => {
+                let data;
+                try { data = JSON.parse(txt); } catch (e) { throw new Error("Ungültige Antwort: " + txt.slice(0, 120)); }
+                if (data.error) {
+                    showAdminStatus("Skriptfehler: " + data.error, true);
+                } else if (data.deletedCount === 0) {
+                    showAdminStatus(`Kein passender Eintrag für "${name}" am ${date} im Sheet gefunden (Datum/Name prüfen).`, true);
+                } else {
+                    showAdminStatus(`Eintrag von ${name} am ${date} entfernt (${data.deletedCount}).`);
+                }
                 refreshAdminAll();
             })
-            .catch(err => showAdminStatus("Fehler beim Entfernen: " + err.message, true));
+            .catch(err => {
+                showAdminStatus("Fehler beim Entfernen: " + (err && err.message ? err.message : err), true);
+            });
     }
 
     function getMissingForDate(targetDate) {
@@ -390,12 +426,12 @@
         }
         const missing = getMissingForDate(targetDate);
         if (missing.length === 0) {
-            infoDiv.innerHTML = `<span style="color:#059669; font-weight:bold;">Alle bekannten Personen haben für ${targetDate} bereits abgestimmt!</span>`;
+            infoDiv.innerHTML = `<span style="color:#059669; font-weight:bold;">Alle bekannten Personen haben für ${escapeHtml(targetDate)} bereits abgestimmt!</span>`;
             return;
         }
         const names = missing.map(m => m.name).join(", ");
         const emailCount = missing.filter(m => m.email).length;
-        infoDiv.innerHTML = `<strong>Noch offen (${missing.length}):</strong> ${names}<br><span style="color:#6b7280;">Hinterlegte E-Mails: ${emailCount}</span>`;
+        infoDiv.innerHTML = `<strong>Noch offen (${missing.length}):</strong> ${escapeHtml(names)}<br><span style="color:#6b7280;">Hinterlegte E-Mails: ${emailCount}</span>`;
     }
 
     function sendNtfyBatchPush() {
@@ -499,17 +535,17 @@
             const kannNichtList = [];
 
             for (let person in datesMap[termin]) {
-                const rowHtml = `<div class="person-line"><span>${person}</span><button class="btn-remove-vote" title="Entfernen" onclick="deleteVote('${escapeAttr(person)}', '${escapeAttr(termin)}')">✕</button></div>`;
+                const rowHtml = `<div class="person-line"><span>${escapeHtml(person)}</span><button type="button" class="btn-remove-vote" title="Entfernen" data-person="${escapeHtml(person)}" data-termin="${escapeHtml(termin)}">✕</button></div>`;
                 if (datesMap[termin][person] === "Kann") kannList.push(rowHtml);
                 else kannNichtList.push(rowHtml);
             }
 
-            const noteHtml = noteMap[termin] ? `<div class="date-note">${noteMap[termin]}</div>` : "";
+            const noteHtml = noteMap[termin] ? `<div class="date-note">${escapeHtml(noteMap[termin])}</div>` : "";
             const kannHtml = kannList.length > 0 ? kannList.join("") : "<span style='color: #9ca3af; font-style: italic;'>Niemand</span>";
             const kannNichtHtml = kannNichtList.length > 0 ? kannNichtList.join("") : "<span style='color: #9ca3af; font-style: italic;'>Niemand</span>";
 
             html += `<tr>
-                <td><div style="font-weight: bold;">${termin}</div>${noteHtml}</td>
+                <td><div style="font-weight: bold;">${escapeHtml(termin)}</div>${noteHtml}</td>
                 <td>
                     <div style="color: #10b981; font-weight: bold; margin-bottom: 5px;">Kann (${kannList.length}):</div>
                     <div style="margin-bottom: 12px;">${kannHtml}</div>
@@ -553,14 +589,14 @@
         
         const btnYesStyle = isKann ? "background-color: #059669; box-shadow: inset 0 0 0 3px rgba(0,0,0,0.3);" : "";
         const btnNoStyle = isKannNicht ? "background-color: #dc2626; box-shadow: inset 0 0 0 3px rgba(0,0,0,0.3);" : "";
-        let statusText = vote ? `<div style="font-size: 13px; color: #10b981; margin-top: 5px; font-weight:bold;">Ihre Wahl: ${vote}</div>` : "";
-        if (isKannNicht) statusText = `<div style="font-size: 13px; color: #ef4444; margin-top: 5px; font-weight:bold;">Ihre Wahl: ${vote}</div>`;
-        const noteHtml = note ? `<div class="date-note">${note}</div>` : "";
+        let statusText = vote ? `<div style="font-size: 13px; color: #10b981; margin-top: 5px; font-weight:bold;">Ihre Wahl: ${escapeHtml(vote)}</div>` : "";
+        if (isKannNicht) statusText = `<div style="font-size: 13px; color: #ef4444; margin-top: 5px; font-weight:bold;">Ihre Wahl: ${escapeHtml(vote)}</div>`;
+        const noteHtml = note ? `<div class="date-note">${escapeHtml(note)}</div>` : "";
 
         return `
-            <div class="date-card" id="card-${date}">
+            <div class="date-card" id="card-${escapeHtml(date)}">
                 <div>
-                    <span style="font-weight: bold; font-size: 17px;">${date}</span>
+                    <span style="font-weight: bold; font-size: 17px;">${escapeHtml(date)}</span>
                     ${noteHtml}
                     ${statusText}
                 </div>
