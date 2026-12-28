@@ -521,7 +521,7 @@
         infoDiv.innerHTML = `<strong>Noch offen (${missing.length}):</strong> ${escapeHtml(names)}<br><span style="color:#6b7280;">Hinterlegte E-Mails: ${emailCount}</span>`;
     }
 
-    function sendNtfyBatchPush() {
+function sendNtfyBatchPush() {
         const targetDate = document.getElementById("reminderDateSelect").value;
         const item = cachedDates.find(d => d.date === targetDate);
         const missing = getMissingForDate(targetDate);
@@ -539,17 +539,18 @@
 
         const noteText = item && item.note ? ` (${item.note})` : "";
         const namesList = missing.map(m => m.name).join(", ");
-        const title = `PR-Termin ${targetDate}${noteText} - Rueckmeldung offen`;
-        const message = `Es fehlt noch die Rueckmeldung von (${missing.length}): ${namesList}`;
+        const message = `PR-Termin ${targetDate}${noteText} - Es fehlt noch die Rückmeldung von (${missing.length}): ${namesList}`;
 
         showAdminStatus(`Sende Sammel-Push an Topic "${topic}"...`);
-        apiFetch(`?action=sendPush&topic=${encodeURIComponent(topic)}&title=${encodeURIComponent(title)}&message=${encodeURIComponent(message)}&clickUrl=${encodeURIComponent(window.location.href)}`)
-            .then(res => res.json())
-            .then(data => {
-                if (data.error) showAdminStatus("Fehler beim Sammel-Push: " + data.error, true);
-                else showAdminStatus(`Sammel-Push an Topic "${topic}" für ${missing.length} Person(en) gesendet!`);
-            })
-            .catch(err => showAdminStatus("Fehler beim Sammel-Push: " + err.message, true));
+        fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+            method: "POST",
+            mode: "no-cors",
+            body: message
+        })
+        .then(() => {
+            showAdminStatus(`Sammel-Push an Topic "${topic}" über dein Gerät gesendet! (Prüfe die ntfy-App)`);
+        })
+        .catch(err => showAdminStatus("Fehler beim Sammel-Push: " + err.message, true));
     }
 
     function copyReminderText() {
