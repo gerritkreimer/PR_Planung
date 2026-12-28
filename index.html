@@ -74,7 +74,7 @@
         <div style="font-weight: bold; color: #5b21b6; margin-bottom: 4px;">Push-Benachrichtigungen</div>
         <div id="userPushStatus" class="push-status">Noch nicht auf diesem Gerät aktiviert.</div>
         <div class="inline-row" style="margin-bottom: 8px;">
-            <button type="button" class="btn-purple" onclick="enableUserPush()">🔔 Push aktivieren</button>
+            <button type="button" class="btn-purple" onclick="enableUserPush()">🔔 Push testen / aktivieren</button>
             <button type="button" class="btn-small" style="margin:0; background:#475569;" onclick="copyPushTopic()">Topic kopieren</button>
         </div>
         <a id="ntfySubscribeLink" href="https://ntfy.sh/pr-planung-erinnerung" target="_blank" rel="noopener" style="display:block; text-align:center; font-size:13px; color:#5b21b6; font-weight:bold;">
@@ -123,7 +123,7 @@
     <div id="adminData" onclick="handleRemoveVoteClick(event)">Lade Daten...</div>
 </div>
 
-<div class="version-tag">PR-Planung v2.7</div>
+<div class="version-tag">PR-Planung v2.9</div>
 
 <script>
     const API_URL = "https://script.google.com/macros/s/AKfycby3v5O71YBZw9hEYDVztz4HqI2QqAUQc2m8KCXyBtrx0TtXNmWpcpKw1bktfcE9ccCt/exec";
@@ -151,7 +151,7 @@
         syncPushUI();
     }
 
-    function syncPushUI() {
+    function syncPushUI(extraMsg = "") {
         const topic = getNtfyTopic();
         const link = document.getElementById("ntfySubscribeLink");
         if (link) {
@@ -165,53 +165,58 @@
         const optedIn = localStorage.getItem("pr_push_enabled") === "1";
         const perm = ("Notification" in window) ? Notification.permission : "unsupported";
 
+        let base = "";
         if (optedIn && perm === "granted") {
-            statusEl.textContent = `Aktiv auf diesem Gerät (Topic: ${topic}).`;
+            base = `Aktiv auf diesem Gerät (Topic: ${topic}). Bitte Topic auch in der ntfy-App abonnieren.`;
         } else if (perm === "denied") {
-            statusEl.textContent = "Browser-Benachrichtigungen sind blockiert. Bitte in den Browser-Einstellungen freigeben.";
+            base = "Browser-Benachrichtigungen sind blockiert. Bitte in den Browser-Einstellungen freigeben.";
         } else if (optedIn) {
-            statusEl.textContent = `Topic vorgemerkt (${topic}) – bitte zusätzlich in der ntfy-App abonnieren.`;
+            base = `Topic vorgemerkt (${topic}) – bitte zusätzlich in der ntfy-App abonnieren.`;
         } else {
-            statusEl.textContent = `Noch nicht aktiviert. Topic für ntfy: ${topic}`;
+            base = `Noch nicht aktiviert. Topic für ntfy: ${topic}`;
         }
+        statusEl.textContent = extraMsg ? `${base} ${extraMsg}` : base;
     }
 
     function enableUserPush() {
         const topic = getNtfyTopic();
         localStorage.setItem("pr_push_enabled", "1");
 
-        const openNtfy = () => {
-            window.open(`https://ntfy.sh/${encodeURIComponent(topic)}`, "_blank", "noopener");
+        const sendTestNote = () => {
+            try {
+                if ("Notification" in window && Notification.permission === "granted") {
+                    new Notification("PR-Planung Push aktiv", { body: `Topic "${topic}" ist vorgemerkt.` });
+                }
+            } catch (_) {}
         };
 
         if (!("Notification" in window)) {
-            syncPushUI();
-            openNtfy();
+            syncPushUI("(Browser unterstützt keine Web-Notifications – ntfy-Link nutzen.)");
             return;
         }
 
         if (Notification.permission === "granted") {
-            new Notification("PR-Planung Push aktiv", { body: `Abonniere das Topic "${topic}" in ntfy.` });
-            syncPushUI();
+            sendTestNote();
+            syncPushUI(`(Test-Hinweis ausgelöst – ${new Date().toLocaleTimeString("de-DE")})`);
             return;
         }
 
         Notification.requestPermission().then(permission => {
             if (permission === "granted") {
-                new Notification("PR-Planung Push aktiv", { body: `Abonniere das Topic "${topic}" in ntfy.` });
+                sendTestNote();
+                syncPushUI("(Freigabe erteilt.)");
+            } else {
+                syncPushUI(`(Status: ${permission})`);
             }
-            syncPushUI();
-            openNtfy();
         }).catch(() => {
-            syncPushUI();
-            openNtfy();
+            syncPushUI("(Freigabe-Dialog abgebrochen/nicht verfügbar.)");
         });
     }
 
     function copyPushTopic() {
         const topic = getNtfyTopic();
         navigator.clipboard.writeText(topic)
-            .then(() => alert(`Topic "${topic}" wurde kopiert.`))
+            .then(() => syncPushUI(`(Topic "${topic}" kopiert.)`))
             .catch(() => prompt("Topic kopieren:", topic));
     }
 
@@ -534,18 +539,17 @@
 
         const noteText = item && item.note ? ` (${item.note})` : "";
         const namesList = missing.map(m => m.name).join(", ");
+        const safeTitle = `PR-Termin ${targetDate}${noteText} - Rueckmeldung offen`.replace(/[^\x20-\x7E]/g, "");
+        const url = `https://ntfy.sh/${encodeURIComponent(topic)}`;
 
-        fetch("https://ntfy.sh", {
+        fetch(url, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                topic: topic,
-                title: `📅 PR-Termin ${targetDate}${noteText} – Rückmeldung offen`,
-                message: `Es fehlt noch die Rückmeldung von (${missing.length}): ${namesList}`,
-                click: window.location.href,
-                priority: 4,
-                tags: ["calendar", "bell"]
-            })
+            headers: {
+                "Title": safeTitle,
+                "Priority": "high",
+                "Tags": "calendar,bell"
+            },
+            body: `Es fehlt noch die Rückmeldung von (${missing.length}): ${namesList}`
         })
         .then(res => {
             if (!res.ok) throw new Error("HTTP " + res.status);
