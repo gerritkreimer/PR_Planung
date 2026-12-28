@@ -8,6 +8,7 @@
     <meta name="theme-color" content="#2563eb">
     <link rel="manifest" href="manifest.json">
     
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="PR-Termine">
@@ -105,10 +106,10 @@
     </div>
 
     <h2>Rückmeldungen</h2>
-    <div id="adminData">Lade Daten...</div>
+    <div id="adminData" onclick="handleRemoveVoteClick(event)">Lade Daten...</div>
 </div>
 
-<div class="version-tag">PR-Planung v2.2</div>
+<div class="version-tag">PR-Planung v2.3</div>
 
 <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbwvaF0vydA8Jc8FbOdBUnFzyLqFk2FH3dOiBqkNpzzTqgsli_YZILwr6uVtt9TGN0bq/exec";
@@ -122,23 +123,19 @@
         const savedTopic = localStorage.getItem("pr_ntfy_topic") || DEFAULT_NTFY_TOPIC;
         const topicInput = document.getElementById("ntfyTopicInput");
         if (topicInput) topicInput.value = savedTopic;
-
-        // Event-Delegation für alle ✕-Buttons (kein Escaping-Problem bei Namen/Termine)
-        const adminDataEl = document.getElementById("adminData");
-        if (adminDataEl) {
-            adminDataEl.addEventListener("click", (e) => {
-                const btn = e.target.closest(".btn-remove-vote");
-                if (!btn) return;
-                e.preventDefault();
-                e.stopPropagation();
-                const person = btn.dataset.person || "";
-                const termin = btn.dataset.termin || "";
-                if (person && termin) {
-                    deleteVote(person, termin);
-                }
-            });
-        }
     });
+
+    function handleRemoveVoteClick(e) {
+        const btn = e.target.closest(".btn-remove-vote");
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const person = btn.dataset.person || "";
+        const termin = btn.dataset.termin || "";
+        if (person && termin) {
+            deleteVote(person, termin);
+        }
+    }
 
     function getNtfyTopic() {
         const input = document.getElementById("ntfyTopicInput");
