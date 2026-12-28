@@ -101,21 +101,33 @@
         </div>
     </div>
 
-    <h2>Sammel-Erinnerung</h2>
+    <h2>Sammel-Erinnerung & Push (Firebase)</h2>
     <div class="form-box">
         <select id="reminderDateSelect" onchange="updateMissingList()"></select>
         <div id="missingInfo" style="font-size: 13px; color: #374151; margin-bottom: 10px;">Lade Daten...</div>
+        <div id="pushTokenInfo" style="font-size: 13px; color: #5b21b6; margin-bottom: 10px;">Registrierte Push-Geräte: lade...</div>
+
+        <details style="margin-bottom: 10px;">
+            <summary style="font-size: 13px; color: #4b5563; font-weight: bold;">GitHub-Workflow-Trigger (optional)</summary>
+            <div style="margin-top: 8px;">
+                <input type="text" id="ghRepoInput" placeholder="owner/repo (z.B. gerrit/pr-planung)" onchange="saveGhConfig()">
+                <input type="text" id="ghWorkflowInput" placeholder="Workflow-Datei (z.B. push.yml)" onchange="saveGhConfig()">
+                <input type="password" id="ghTokenInput" placeholder="GitHub Fine-Grained Token (Actions: Read/Write)" onchange="saveGhConfig()">
+            </div>
+        </details>
+
         <div class="inline-row" style="margin-bottom: 8px;">
-            <button onclick="sendReminderEmail()">✉️ Sammel-E-Mail senden</button>
-            <button class="btn-small" style="margin:0; background:#475569;" onclick="copyReminderText()">Text kopieren</button>
+            <button type="button" class="btn-purple" onclick="triggerFirebasePushWorkflow()">🔔 Push-Workflow starten</button>
+            <button type="button" onclick="sendReminderEmail()">✉️ Sammel-E-Mail senden</button>
         </div>
+        <button type="button" class="btn-small" style="width:100%; margin:0; background:#475569;" onclick="copyReminderText()">Text kopieren</button>
     </div>
 
     <h2>Rückmeldungen</h2>
     <div id="adminData" onclick="handleRemoveVoteClick(event)">Lade Daten...</div>
 </div>
 
-<div class="version-tag">PR-Planung v3.2</div>
+<div class="version-tag">PR-Planung v3.3</div>
 
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-messaging-compat.js"></script>
@@ -135,13 +147,33 @@
     let cachedDates = [];
     let cachedAdminRows = [];
     let cachedMembers = [];
+    let cachedPushTokens = [];
     let fcmMessaging = null;
 
     window.addEventListener("DOMContentLoaded", () => {
         initFirebaseMessaging();
+        loadGhConfig();
         syncPushUI();
         checkAdminInput();
     });
+
+    function loadGhConfig() {
+        const repoEl = document.getElementById("ghRepoInput");
+        const wfEl = document.getElementById("ghWorkflowInput");
+        const tokEl = document.getElementById("ghTokenInput");
+        if (repoEl) repoEl.value = localStorage.getItem("pr_gh_repo") || "";
+        if (wfEl) wfEl.value = localStorage.getItem("pr_gh_workflow") || "push.yml";
+        if (tokEl) tokEl.value = localStorage.getItem("pr_gh_token") || "";
+    }
+
+    function saveGhConfig() {
+        const repoEl = document.getElementById("ghRepoInput");
+        const wfEl = document.getElementById("ghWorkflowInput");
+        const tokEl = document.getElementById("ghTokenInput");
+        if (repoEl) localStorage.setItem("pr_gh_repo", repoEl.value.trim());
+        if (wfEl) localStorage.setItem("pr_gh_workflow", wfEl.value.trim() || "push.yml");
+        if (tokEl) localStorage.setItem("pr_gh_token", tokEl.value.trim());
+    }
 
     function initFirebaseMessaging() {
         try {
@@ -318,11 +350,13 @@
         Promise.all([
             apiFetch("?action=getDates").then(r => r.json()).catch(() => []),
             apiFetch("?action=getAdmin").then(r => r.json()).catch(() => []),
-            apiFetch("?action=getMembers").then(r => r.json()).catch(() => [])
-        ]).then(([rawDates, adminData, members]) => {
+            apiFetch("?action=getMembers").then(r => r.json()).catch(() => []),
+            apiFetch("?action=getPushTokens").then(r => r.json()).catch(() => [])
+        ]).then(([rawDates, adminData, members, tokens]) => {
             cachedDates = Array.isArray(rawDates) ? sortDateItems(rawDates.map(normalizeDateItem)) : [];
             cachedAdminRows = Array.isArray(adminData) ? adminData : [];
             cachedMembers = Array.isArray(members) ? members : [];
+            cachedPushTokens = Array.isArray(tokens) ? tokens : [];
 
             renderAdminDates();
             renderDateSelects();
@@ -493,6 +527,14 @@
     function updateMissingList() {
         const targetDate = document.getElementById("reminderDateSelect").value;
         const infoDiv = document.getElementById("missingInfo");
+        const tokenDiv = document.getElementById("pushTokenInfo");
+
+        const uniqueNames = new Set(cachedPushTokens.map(t => (t.name || "").trim()).filter(Boolean));
+        if (tokenDiv) {
+            tokenDiv.textContent = `Registrierte Push-Geräte: ${cachedPushTokens.length}` +
+                (uniqueNames.size ? ` (${Array.from(uniqueNames).join(", ")})` : "");
+        }
+
         if (!targetDate) {
             infoDiv.textContent = "Kein Termin ausgewählt.";
             return;
@@ -505,6 +547,44 @@
         const names = missing.map(m => m.name).join(", ");
         const emailCount = missing.filter(m => m.email).length;
         infoDiv.innerHTML = `<strong>Noch offen (${missing.length}):</strong> ${escapeHtml(names)}<br><span style="color:#6b7280;">Hinterlegte E-Mails: ${emailCount}</span>`;
+    }
+
+    function triggerFirebasePushWorkflow() {
+        saveGhConfig();
+        const targetDate = document.getElementById("reminderDateSelect").value;
+        const missing = getMissingForDate(targetDate);
+        const repo = (localStorage.getItem("pr_gh_repo") || "").trim();
+        const workflow = (localStorage.getItem("pr_gh_workflow") || "push.yml").trim();
+        const ghToken = (localStorage.getItem("pr_gh_token") || "").trim();
+
+        if (!repo || !ghToken) {
+            copyReminderText();
+            showAdminStatus("Kein GitHub-Token/Repo hinterlegt – Erinnerungstext wurde kopiert. Starte den Firebase-Push-Workflow in GitHub Actions (wie bei der Fisch-App).", false);
+            return;
+        }
+
+        const missingNames = missing.map(m => m.name).join(", ");
+        showAdminStatus(`Starte GitHub-Workflow ${workflow} für ${targetDate}...`);
+
+        fetch(`https://api.github.com/repos/${encodeURIComponent(repo.split("/")[0])}/${encodeURIComponent(repo.split("/")[1])}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`, {
+            method: "POST",
+            headers: {
+                "Authorization": `Bearer ${ghToken}`,
+                "Accept": "application/vnd.github+json"
+            },
+            body: JSON.stringify({
+                ref: "main",
+                inputs: {
+                    termin: targetDate,
+                    offen: missingNames
+                }
+            })
+        })
+        .then(res => {
+            if (!res.ok) throw new Error("GitHub HTTP " + res.status);
+            showAdminStatus(`Firebase-Push-Workflow für ${targetDate} gestartet (${missing.length} offen).`);
+        })
+        .catch(err => showAdminStatus("Workflow-Start fehlgeschlagen: " + err.message, true));
     }
 
     function copyReminderText() {
