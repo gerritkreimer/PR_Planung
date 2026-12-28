@@ -79,4 +79,575 @@
 
 <div class="container hidden" id="adminScreen" style="max-width: 700px;">
     <h1>Admin Bereich</h1>
-    <div id="adminStatusMsg"
+    <div id="adminStatusMsg" class="status-info">Bereit.</div>
+    
+    <h2>Termine verwalten</h2>
+    <div class="form-box">
+        <div class="inline-row" style="margin-bottom: 8px;">
+            <input type="date" id="newDateInput">
+            <input type="text" id="newNoteInput" placeholder="Zusatz (z.B. Vierteljahresgespräch)">
+        </div>
+        <button onclick="addDate()">+ Termin hinzufügen</button>
+    </div>
+    <div id="adminDateList" style="margin-bottom: 15px;">Lade Termine...</div>
+
+    <h2>Für Person abstimmen</h2>
+    <div class="form-box">
+        <input type="text" id="proxyNameInput" placeholder="Name der Person (z.B. Max Mustermann)">
+        <div class="inline-row">
+            <select id="proxyDateSelect"></select>
+            <button class="btn-yes" onclick="proxyVote('Kann')">Kann</button>
+            <button class="btn-no" onclick="proxyVote('Kann nicht')">Kann nicht</button>
+        </div>
+    </div>
+
+    <h2>Sammel-Erinnerung</h2>
+    <div class="form-box">
+        <select id="reminderDateSelect" onchange="updateMissingList()"></select>
+        <div id="missingInfo" style="font-size: 13px; color: #374151; margin-bottom: 10px;">Lade Daten...</div>
+        <div class="inline-row" style="margin-bottom: 8px;">
+            <button onclick="sendReminderEmail()">✉️ Sammel-E-Mail senden</button>
+            <button class="btn-small" style="margin:0; background:#475569;" onclick="copyReminderText()">Text kopieren</button>
+        </div>
+    </div>
+
+    <h2>Rückmeldungen</h2>
+    <div id="adminData" onclick="handleRemoveVoteClick(event)">Lade Daten...</div>
+</div>
+
+<div class="version-tag">PR-Planung v3.1</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-messaging-compat.js"></script>
+<script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbwDAf3j9tfTBMyeM4CNxaKI01RjNVtwopyr6Yz-Jv8XqjBo2ikGeG-2kMj3LTbbA3U4/exec";
+    const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyBcoYOQDqx9Coj5cbJfhbUMMPd-Qy0T06I",
+        authDomain: "fischbroetchen-65239.firebaseapp.com",
+        projectId: "fischbroetchen-65239",
+        storageBucket: "fischbroetchen-65239.firebasestorage.app",
+        messagingSenderId: "179788959848",
+        appId: "1:179788959848:web:8ac9f3d25eaaf6e3e82bdd"
+    };
+    const VAPID_KEY = "BADbKZlOzemF_u7GbV3lRgeE44ZLt9DTFUZEjieS1xjtcssaaWQp5CvrCmS_nHVgkzp3HQjU6E656cbqkh26-Yg";
+
+    let currentUser = "";
+    let cachedDates = [];
+    let cachedAdminRows = [];
+    let cachedMembers = [];
+    let fcmMessaging = null;
+
+    window.addEventListener("DOMContentLoaded", () => {
+        initFirebaseMessaging();
+        syncPushUI();
+        checkAdminInput();
+    });
+
+    function initFirebaseMessaging() {
+        try {
+            if (!firebase.apps.length) {
+                firebase.initializeApp(FIREBASE_CONFIG);
+            }
+            if ("serviceWorker" in navigator && firebase.messaging.isSupported()) {
+                fcmMessaging = firebase.messaging();
+            }
+        } catch (err) {
+            console.warn("Firebase Init Hinweis:", err);
+        }
+    }
+
+    function syncPushUI(extraMsg = "") {
+        const statusEl = document.getElementById("userPushStatus");
+        if (!statusEl) return;
+
+        const savedToken = localStorage.getItem("pr_fcm_token");
+        const perm = ("Notification" in window) ? Notification.permission : "unsupported";
+
+        let base = "Noch nicht auf diesem Gerät aktiviert.";
+        if (perm === "denied") {
+            base = "Browser-Benachrichtigungen sind blockiert. Bitte in den Browser-Einstellungen freigeben.";
+        } else if (savedToken && perm === "granted") {
+            base = "Push auf diesem Gerät aktiv (Token registriert).";
+        } else if (perm === "granted") {
+            base = "Berechtigung erteilt – bitte einmal 'Push aktivieren' zum Registrieren tippen.";
+        }
+        statusEl.textContent = extraMsg ? `${base} ${extraMsg}` : base;
+    }
+
+    async function enableUserPush() {
+        try {
+            if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+                syncPushUI("(Browser unterstützt kein Web-Push.)");
+                return;
+            }
+
+            const permission = await Notification.requestPermission();
+            if (permission !== "granted") {
+                syncPushUI(`(Status: ${permission})`);
+                return;
+            }
+
+            const registration = await navigator.serviceWorker.register("./sw.js");
+            const token = await fcmMessaging.getToken({
+                vapidKey: VAPID_KEY,
+                serviceWorkerRegistration: registration
+            });
+
+            if (!token) {
+                syncPushUI("(Kein Push-Token erhalten.)");
+                return;
+            }
+
+            localStorage.setItem("pr_fcm_token", token);
+            await apiFetch(`?action=savePushToken&name=${encodeURIComponent(currentUser || "Unbekannt")}&token=${encodeURIComponent(token)}`);
+            syncPushUI("(Gespeichert.)");
+        } catch (err) {
+            syncPushUI(`(Fehler: ${err && err.message ? err.message : err})`);
+        }
+    }
+
+    function handleRemoveVoteClick(e) {
+        const btn = e.target.closest(".btn-remove-vote");
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const person = btn.dataset.person || "";
+        const termin = btn.dataset.termin || "";
+        if (person && termin) {
+            deleteVote(person, termin);
+        }
+    }
+
+    function apiFetch(paramsStr) {
+        const sep = paramsStr.includes("?") ? "&" : "?";
+        const url = `${API_URL}${paramsStr}${sep}_t=${Date.now()}`;
+        return fetch(url, { cache: "no-store" });
+    }
+
+    function showAdminStatus(msg, isError = false) {
+        const box = document.getElementById("adminStatusMsg");
+        box.classList.remove("hidden");
+        box.style.background = isError ? "#fef2f2" : "#eff6ff";
+        box.style.color = isError ? "#991b1b" : "#1e40af";
+        box.style.borderColor = isError ? "#fecaca" : "#bfdbfe";
+        box.textContent = String(msg);
+    }
+
+    function checkAdminInput() {
+        const inputEl = document.getElementById("userName");
+        const pwBox = document.getElementById("adminPasswordBox");
+        if (!inputEl || !pwBox) return;
+        const val = inputEl.value.trim().toLowerCase();
+        if (val === "admin") {
+            pwBox.classList.remove("hidden");
+        } else {
+            pwBox.classList.add("hidden");
+            const pwInput = document.getElementById("adminPassword");
+            if (pwInput) pwInput.value = "";
+        }
+    }
+
+    function login() {
+        currentUser = document.getElementById("userName").value.trim();
+        if (currentUser === "") {
+            alert("Bitte geben Sie einen Namen ein.");
+            return;
+        }
+        
+        if (currentUser.toLowerCase() === "admin") {
+            const pw = document.getElementById("adminPassword").value;
+            if (pw !== "admin") {
+                alert("Falsches Admin-Passwort!");
+                return;
+            }
+            document.getElementById("loginScreen").classList.add("hidden");
+            document.getElementById("adminScreen").classList.remove("hidden");
+            refreshAdminAll();
+        } else {
+            document.getElementById("loginScreen").classList.add("hidden");
+            document.getElementById("userScreen").classList.remove("hidden");
+            document.getElementById("greeting").innerText = "Hallo, " + currentUser;
+            syncPushUI();
+            loadDates();
+        }
+    }
+
+    function formatToGermanDate(isoDate) {
+        if (!isoDate) return "";
+        const parts = isoDate.split("-");
+        if (parts.length !== 3) return isoDate;
+        return `${parts[2]}.${parts[1]}.${parts[0]}`;
+    }
+
+    function normalizeDateItem(item) {
+        if (typeof item === "string") return { date: item, note: "" };
+        return { date: item.date || "", note: item.note || "" };
+    }
+
+    function parseGermanDateToTimestamp(dateStr) {
+        if (!dateStr) return Number.MAX_SAFE_INTEGER;
+        const match = String(dateStr).trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+        if (match) {
+            return new Date(parseInt(match[3], 10), parseInt(match[2], 10) - 1, parseInt(match[1], 10)).getTime();
+        }
+        const fallback = new Date(dateStr).getTime();
+        return isNaN(fallback) ? Number.MAX_SAFE_INTEGER : fallback;
+    }
+
+    function sortDateItems(items) {
+        return [...items].sort((a, b) => parseGermanDateToTimestamp(a.date) - parseGermanDateToTimestamp(b.date));
+    }
+
+    function sortGermanDates(dates) {
+        return [...dates].sort((a, b) => parseGermanDateToTimestamp(a) - parseGermanDateToTimestamp(b));
+    }
+
+    function escapeHtml(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+        return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+    }
+
+    function refreshAdminAll() {
+        Promise.all([
+            apiFetch("?action=getDates").then(r => r.json()).catch(() => []),
+            apiFetch("?action=getAdmin").then(r => r.json()).catch(() => []),
+            apiFetch("?action=getMembers").then(r => r.json()).catch(() => [])
+        ]).then(([rawDates, adminData, members]) => {
+            cachedDates = Array.isArray(rawDates) ? sortDateItems(rawDates.map(normalizeDateItem)) : [];
+            cachedAdminRows = Array.isArray(adminData) ? adminData : [];
+            cachedMembers = Array.isArray(members) ? members : [];
+
+            renderAdminDates();
+            renderDateSelects();
+            renderAdminTable();
+            updateMissingList();
+        });
+    }
+
+    function renderAdminDates() {
+        const listDiv = document.getElementById("adminDateList");
+        if (cachedDates.length === 0) {
+            listDiv.innerHTML = "<p style='color:#6b7280; font-style:italic;'>Keine Termine vorhanden.</p>";
+            return;
+        }
+        let html = "";
+        cachedDates.forEach(item => {
+            const noteHtml = item.note ? `<div class="date-note">${escapeHtml(item.note)}</div>` : "";
+            html += `
+                <div class="admin-date-row">
+                    <div>
+                        <span style="font-weight: bold;">${escapeHtml(item.date)}</span>
+                        ${noteHtml}
+                    </div>
+                    <div>
+                        <button class="btn-small btn-edit" onclick="editDate('${escapeAttr(item.date)}', '${escapeAttr(item.note)}')">Ändern</button>
+                        <button class="btn-small btn-no" onclick="deleteDate('${escapeAttr(item.date)}')">Löschen</button>
+                    </div>
+                </div>
+            `;
+        });
+        listDiv.innerHTML = html;
+    }
+
+    function renderDateSelects() {
+        const proxySel = document.getElementById("proxyDateSelect");
+        const remSel = document.getElementById("reminderDateSelect");
+        const prevRem = remSel.value;
+
+        let opts = "";
+        cachedDates.forEach(item => {
+            const label = item.note ? `${item.date} – ${item.note}` : item.date;
+            opts += `<option value="${escapeHtml(item.date)}">${escapeHtml(label)}</option>`;
+        });
+        proxySel.innerHTML = opts || `<option value="">Keine Termine</option>`;
+        remSel.innerHTML = opts || `<option value="">Keine Termine</option>`;
+        if (prevRem && cachedDates.some(d => d.date === prevRem)) {
+            remSel.value = prevRem;
+        }
+    }
+
+    function addDate() {
+        const rawDate = document.getElementById("newDateInput").value;
+        const note = document.getElementById("newNoteInput").value.trim();
+        if (!rawDate) {
+            showAdminStatus("Bitte wählen Sie ein Datum aus.", true);
+            return;
+        }
+        const formattedDate = formatToGermanDate(rawDate);
+        showAdminStatus(`Speichere Termin ${formattedDate}...`);
+        
+        apiFetch(`?action=addDate&date=${encodeURIComponent(formattedDate)}&note=${encodeURIComponent(note)}`)
+            .then(res => res.json())
+            .then(() => {
+                document.getElementById("newDateInput").value = "";
+                document.getElementById("newNoteInput").value = "";
+                showAdminStatus(`Termin ${formattedDate} hinzugefügt.`);
+                refreshAdminAll();
+            })
+            .catch(err => showAdminStatus("Fehler beim Hinzufügen: " + err.message, true));
+    }
+
+    function editDate(oldDate, oldNote) {
+        const newDate = prompt("Neues Datum eingeben (Format TT.MM.JJJJ):", oldDate);
+        if (!newDate || newDate.trim() === "") return;
+        const newNote = prompt("Textzusatz/Hinweis (leer lassen zum Entfernen):", oldNote || "");
+        if (newNote === null) return;
+
+        showAdminStatus(`Aktualisiere ${oldDate}...`);
+        apiFetch(`?action=editDate&oldDate=${encodeURIComponent(oldDate)}&newDate=${encodeURIComponent(newDate.trim())}&note=${encodeURIComponent(newNote.trim())}`)
+            .then(res => res.json())
+            .then(() => {
+                showAdminStatus(`Termin ${newDate.trim()} aktualisiert.`);
+                refreshAdminAll();
+            })
+            .catch(err => showAdminStatus("Fehler beim Ändern: " + err.message, true));
+    }
+
+    function deleteDate(date) {
+        showAdminStatus(`Lösche Termin ${date}...`);
+        apiFetch(`?action=deleteDate&date=${encodeURIComponent(date)}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    showAdminStatus("Skriptfehler: " + data.error, true);
+                } else {
+                    showAdminStatus(`Gelöscht (${data.delDate}): ${data.deletedTermine} Termin(e), ${data.deletedAntworten} Rückmeldung(en).`);
+                }
+                refreshAdminAll();
+            })
+            .catch(err => showAdminStatus("Fehler beim Löschen: " + err.message, true));
+    }
+
+    function proxyVote(status) {
+        const name = document.getElementById("proxyNameInput").value.trim();
+        const date = document.getElementById("proxyDateSelect").value;
+        if (!name || !date) {
+            showAdminStatus("Bitte Namen und Termin für die stellvertretende Abstimmung angeben.", true);
+            return;
+        }
+        showAdminStatus(`Speichere "${status}" für ${name} am ${date}...`);
+        apiFetch(`?action=save&name=${encodeURIComponent(name)}&date=${encodeURIComponent(date)}&status=${encodeURIComponent(status)}`)
+            .then(res => res.json())
+            .then(() => {
+                showAdminStatus(`Für ${name} am ${date} "${status}" gespeichert.`);
+                document.getElementById("proxyNameInput").value = "";
+                refreshAdminAll();
+            })
+            .catch(err => showAdminStatus("Fehler beim Speichern: " + err.message, true));
+    }
+
+    function deleteVote(name, date) {
+        showAdminStatus(`Entferne Eintrag von ${name} am ${date}...`);
+        apiFetch(`?action=deleteVote&name=${encodeURIComponent(name)}&date=${encodeURIComponent(date)}`)
+            .then(res => {
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                return res.text();
+            })
+            .then(txt => {
+                let data;
+                try { data = JSON.parse(txt); } catch (e) { throw new Error("Ungültige Antwort: " + txt.slice(0, 120)); }
+                if (data.error) {
+                    showAdminStatus("Skriptfehler: " + data.error, true);
+                } else if (data.deletedCount === 0) {
+                    showAdminStatus(`Kein passender Eintrag für "${name}" am ${date} im Sheet gefunden (Datum/Name prüfen).`, true);
+                } else {
+                    showAdminStatus(`Eintrag von ${name} am ${date} entfernt (${data.deletedCount}).`);
+                }
+                refreshAdminAll();
+            })
+            .catch(err => {
+                showAdminStatus("Fehler beim Entfernen: " + (err && err.message ? err.message : err), true);
+            });
+    }
+
+    function getMissingForDate(targetDate) {
+        const votedNames = new Set();
+        const knownNames = new Set();
+
+        for (let i = 1; i < cachedAdminRows.length; i++) {
+            const name = String(cachedAdminRows[i][1] || "").trim();
+            const terminRaw = cachedAdminRows[i][2];
+            let terminFormatiert = String(terminRaw || "").trim();
+            if (terminFormatiert.includes("T")) {
+                const tDate = new Date(terminFormatiert);
+                terminFormatiert = ("0" + tDate.getDate()).slice(-2) + "." + ("0" + (tDate.getMonth() + 1)).slice(-2) + "." + tDate.getFullYear();
+            }
+            if (name) knownNames.add(name);
+            if (terminFormatiert === targetDate && name) votedNames.add(name);
+        }
+
+        const baseList = cachedMembers.length > 0
+            ? cachedMembers
+            : Array.from(knownNames).map(n => ({ name: n, email: "" }));
+
+        return baseList.filter(m => !votedNames.has(m.name));
+    }
+
+    function updateMissingList() {
+        const targetDate = document.getElementById("reminderDateSelect").value;
+        const infoDiv = document.getElementById("missingInfo");
+        if (!targetDate) {
+            infoDiv.textContent = "Kein Termin ausgewählt.";
+            return;
+        }
+        const missing = getMissingForDate(targetDate);
+        if (missing.length === 0) {
+            infoDiv.innerHTML = `<span style="color:#059669; font-weight:bold;">Alle bekannten Personen haben für ${escapeHtml(targetDate)} bereits abgestimmt!</span>`;
+            return;
+        }
+        const names = missing.map(m => m.name).join(", ");
+        const emailCount = missing.filter(m => m.email).length;
+        infoDiv.innerHTML = `<strong>Noch offen (${missing.length}):</strong> ${escapeHtml(names)}<br><span style="color:#6b7280;">Hinterlegte E-Mails: ${emailCount}</span>`;
+    }
+
+    function copyReminderText() {
+        const targetDate = document.getElementById("reminderDateSelect").value;
+        const item = cachedDates.find(d => d.date === targetDate);
+        const missing = getMissingForDate(targetDate);
+        if (missing.length === 0) {
+            showAdminStatus("Keine offenen Rückmeldungen für diesen Termin.");
+            return;
+        }
+        const noteText = item && item.note ? ` (${item.note})` : "";
+        const text = `Erinnerung PR-Sitzung am ${targetDate}${noteText}: Es fehlt noch die Rückmeldung von: ${missing.map(m => m.name).join(", ")}. Bitte tragt euch in der App ein: ${window.location.href}`;
+        navigator.clipboard.writeText(text)
+            .then(() => showAdminStatus("Erinnerungstext in die Zwischenablage kopiert!"))
+            .catch(() => prompt("Text kopieren:", text));
+    }
+
+    function sendReminderEmail() {
+        const targetDate = document.getElementById("reminderDateSelect").value;
+        const item = cachedDates.find(d => d.date === targetDate);
+        const missing = getMissingForDate(targetDate);
+        const emails = missing.map(m => m.email).filter(Boolean);
+
+        if (emails.length === 0) {
+            showAdminStatus("Keine E-Mail-Adressen für die offenen Personen hinterlegt (Blatt 'Mitarbeiter' in Spalte A=Name, B=E-Mail pflegen).", true);
+            return;
+        }
+        showAdminStatus(`Sende Sammel-Erinnerung an ${emails.length} Empfänger...`);
+        apiFetch(`?action=sendReminder&date=${encodeURIComponent(targetDate)}&note=${encodeURIComponent(item ? item.note : "")}&emails=${encodeURIComponent(emails.join(","))}&appUrl=${encodeURIComponent(window.location.href)}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) showAdminStatus("Fehler: " + data.error, true);
+                else showAdminStatus(`Sammel-E-Mail erfolgreich an ${data.count} Person(en) gesendet!`);
+            })
+            .catch(err => showAdminStatus("Fehler beim E-Mail-Versand: " + err.message, true));
+    }
+
+    function renderAdminTable() {
+        const datesMap = {};
+        const noteMap = {};
+        cachedDates.forEach(item => { noteMap[item.date] = item.note; });
+
+        for (let i = 1; i < cachedAdminRows.length; i++) {
+            const name = cachedAdminRows[i][1];
+            const terminRaw = cachedAdminRows[i][2];
+            const status = cachedAdminRows[i][3];
+
+            let terminFormatiert = terminRaw;
+            if (typeof terminRaw === "string" && terminRaw.includes("T")) {
+                const tDate = new Date(terminRaw);
+                terminFormatiert = ("0" + tDate.getDate()).slice(-2) + "." + ("0" + (tDate.getMonth() + 1)).slice(-2) + "." + tDate.getFullYear();
+            }
+
+            if (!datesMap[terminFormatiert]) datesMap[terminFormatiert] = {};
+            datesMap[terminFormatiert][name] = status;
+        }
+
+        const sortedTermine = sortGermanDates(Object.keys(datesMap));
+        let html = "<table><tr><th style='width: 130px;'>Termin</th><th>Rückmeldungen</th></tr>";
+        
+        for (let termin of sortedTermine) {
+            const kannList = [];
+            const kannNichtList = [];
+
+            for (let person in datesMap[termin]) {
+                const rowHtml = `<div class="person-line"><span>${escapeHtml(person)}</span><button type="button" class="btn-remove-vote" title="Entfernen" data-person="${escapeHtml(person)}" data-termin="${escapeHtml(termin)}">✕</button></div>`;
+                if (datesMap[termin][person] === "Kann") kannList.push(rowHtml);
+                else kannNichtList.push(rowHtml);
+            }
+
+            const noteHtml = noteMap[termin] ? `<div class="date-note">${escapeHtml(noteMap[termin])}</div>` : "";
+            const kannHtml = kannList.length > 0 ? kannList.join("") : "<span style='color: #9ca3af; font-style: italic;'>Niemand</span>";
+            const kannNichtHtml = kannNichtList.length > 0 ? kannNichtList.join("") : "<span style='color: #9ca3af; font-style: italic;'>Niemand</span>";
+
+            html += `<tr>
+                <td><div style="font-weight: bold;">${escapeHtml(termin)}</div>${noteHtml}</td>
+                <td>
+                    <div style="color: #10b981; font-weight: bold; margin-bottom: 5px;">Kann (${kannList.length}):</div>
+                    <div style="margin-bottom: 12px;">${kannHtml}</div>
+                    <details>
+                        <summary style="color: #ef4444; font-weight: bold;">Kann nicht (${kannNichtList.length})</summary>
+                        <div style="margin-top: 6px; color: #4b5563;">${kannNichtHtml}</div>
+                    </details>
+                </td>
+            </tr>`;
+        }
+        html += "</table>";
+        document.getElementById("adminData").innerHTML = html;
+    }
+
+    function loadDates() {
+        Promise.all([
+            apiFetch("?action=getDates").then(res => res.json()),
+            apiFetch("?action=getUser&name=" + encodeURIComponent(currentUser)).then(res => res.json())
+        ])
+        .then(([rawDates, userVotes]) => {
+            const list = document.getElementById("dateList");
+            list.innerHTML = "";
+            if (!Array.isArray(rawDates) || rawDates.length === 0) {
+                list.innerHTML = "<p>Aktuell keine Termine geplant.</p>";
+                return;
+            }
+            const dates = sortDateItems(rawDates.map(normalizeDateItem));
+            dates.forEach(item => {
+                const vote = userVotes[item.date];
+                list.innerHTML += renderCard(item.date, item.note, vote);
+            });
+        })
+        .catch(() => {
+            document.getElementById("dateList").innerHTML = "Fehler beim Laden der Termine.";
+        });
+    }
+
+    function renderCard(date, note, vote) {
+        const isKann = vote === "Kann";
+        const isKannNicht = vote === "Kann nicht";
+        
+        const btnYesStyle = isKann ? "background-color: #059669; box-shadow: inset 0 0 0 3px rgba(0,0,0,0.3);" : "";
+        const btnNoStyle = isKannNicht ? "background-color: #dc2626; box-shadow: inset 0 0 0 3px rgba(0,0,0,0.3);" : "";
+        let statusText = vote ? `<div style="font-size: 13px; color: #10b981; margin-top: 5px; font-weight:bold;">Ihre Wahl: ${escapeHtml(vote)}</div>` : "";
+        if (isKannNicht) statusText = `<div style="font-size: 13px; color: #ef4444; margin-top: 5px; font-weight:bold;">Ihre Wahl: ${escapeHtml(vote)}</div>`;
+        const noteHtml = note ? `<div class="date-note">${escapeHtml(note)}</div>` : "";
+
+        return `
+            <div class="date-card" id="card-${escapeHtml(date)}">
+                <div>
+                    <span style="font-weight: bold; font-size: 17px;">${escapeHtml(date)}</span>
+                    ${noteHtml}
+                    ${statusText}
+                </div>
+                <div class="btn-group" style="min-width: 175px; display: flex; justify-content: space-between;">
+                    <button class="btn-yes" style="${btnYesStyle}" onclick="saveStatus('${escapeAttr(date)}', '${escapeAttr(note)}', 'Kann')">Kann</button>
+                    <button class="btn-no" style="${btnNoStyle}" onclick="saveStatus('${escapeAttr(date)}', '${escapeAttr(note)}', 'Kann nicht')">Kann nicht</button>
+                </div>
+            </div>
+        `;
+    }
+
+    function saveStatus(date, note, status) {
+        document.getElementById(`card-${date}`).outerHTML = renderCard(date, note, status);
+        apiFetch(`?action=save&name=${encodeURIComponent(currentUser)}&date=${encodeURIComponent(date)}&status=${encodeURIComponent(status)}`)
+            .catch(err => console.error("Speicherfehler", err));
+    }
+</script>
+</body>
+</html>
