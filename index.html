@@ -2,47 +2,50 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
-    <!-- Verhindert das automatische Heranzoomen beim Tippen auf iPhones -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>PR Planung</title>
 
-    <!-- Web App Konfiguration (Homescreen-Icon & Name) -->
     <meta name="theme-color" content="#2563eb">
     <link rel="manifest" href="manifest.json">
     
-    <!-- Spezielle Einstellungen für Apple iOS (iPhone/iPad) -->
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="PR-Termine">
     <link rel="apple-touch-icon" href="icon.png">
 
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f3f4f6; color: #1f2937; margin: 0; padding: 20px; display: flex; justify-content: center; }
-        .container { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f3f4f6; color: #1f2937; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        .container { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 100%; max-width: 520px; box-sizing: border-box; }
         h1 { font-size: 1.5rem; margin-top: 0; text-align: center; }
-        h2 { font-size: 1.2rem; margin-top: 25px; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px; }
-        input { width: 100%; padding: 12px; margin: 10px 0 20px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; font-size: 16px; }
-        button { background-color: #2563eb; color: white; border: none; padding: 12px 20px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 16px; font-weight: bold; transition: all 0.2s; }
+        h2 { font-size: 1.15rem; margin-top: 25px; border-bottom: 2px solid #e5e7eb; padding-bottom: 6px; }
+        input, select { width: 100%; padding: 11px; margin: 6px 0 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box; font-size: 15px; }
+        button { background-color: #2563eb; color: white; border: none; padding: 11px 16px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 15px; font-weight: bold; transition: all 0.2s; }
         button:hover { background-color: #1d4ed8; }
-        .date-card { border: 1px solid #e5e7eb; padding: 15px; border-radius: 8px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
-        .btn-group button { width: 48%; padding: 10px; }
+        .date-card { border: 1px solid #e5e7eb; padding: 15px; border-radius: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .date-note { font-size: 13px; color: #4b5563; margin-top: 3px; font-weight: normal; }
+        .btn-group button { width: 48%; padding: 10px; font-size: 14px; }
         .btn-yes { background-color: #10b981; } .btn-yes:hover { background-color: #059669; }
         .btn-no { background-color: #ef4444; } .btn-no:hover { background-color: #dc2626; }
-        .btn-small { width: auto; padding: 6px 12px; font-size: 14px; margin-left: 5px; }
         .btn-edit { background-color: #f59e0b; } .btn-edit:hover { background-color: #d97706; }
+        .btn-purple { background-color: #7c3aed; } .btn-purple:hover { background-color: #6d28d9; }
+        .btn-small { width: auto; padding: 5px 10px; font-size: 12px; margin-left: 4px; }
+        .btn-remove-vote { width: auto; padding: 1px 6px; font-size: 11px; background: #fee2e2; color: #b91c1c; border-radius: 4px; margin-left: 6px; font-weight: bold; }
+        .btn-remove-vote:hover { background: #fecaca; }
         .hidden { display: none; }
         
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15px; }
-        th, td { border: 1px solid #e5e7eb; padding: 12px; text-align: left; }
-        th { background-color: #f9fafb; font-size: 14px; text-transform: uppercase; color: #6b7280; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+        th, td { border: 1px solid #e5e7eb; padding: 10px; text-align: left; }
+        th { background-color: #f9fafb; font-size: 12px; text-transform: uppercase; color: #6b7280; }
         td { vertical-align: top; }
         details { cursor: pointer; }
         summary { outline: none; margin-bottom: 5px; }
-        .admin-date-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #e5e7eb; }
-        .add-date-box { display: flex; gap: 10px; margin-bottom: 15px; }
-        .add-date-box input { margin: 0; }
-        .add-date-box button { width: auto; white-space: nowrap; }
+        .admin-date-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 6px; border-bottom: 1px solid #e5e7eb; gap: 8px; flex-wrap: wrap; }
+        .form-box { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; margin-bottom: 14px; }
+        .inline-row { display: flex; gap: 8px; flex-wrap: wrap; }
+        .inline-row > * { flex: 1; min-width: 140px; margin: 0; }
         .status-info { font-size: 13px; padding: 10px 12px; border-radius: 6px; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; margin-bottom: 12px; word-break: break-word; }
+        .person-line { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; }
+        .version-tag { margin-top: 16px; font-size: 11px; color: #9ca3af; text-align: center; }
     </style>
 </head>
 <body>
@@ -52,7 +55,6 @@
     <p style="text-align: center; color: #6b7280; font-size: 14px;">Bitte Vor- und Nachnamen eingeben</p>
     <input type="text" id="userName" placeholder="z.B. Max Mustermann" oninput="checkAdminInput()">
     
-    <!-- Passwortfeld erscheint nur bei Eingabe von "admin" -->
     <div id="adminPasswordBox" class="hidden">
         <input type="password" id="adminPassword" placeholder="Admin-Passwort eingeben">
     </div>
@@ -66,24 +68,71 @@
     <div id="dateList">Lade Termine...</div>
 </div>
 
-<div class="container hidden" id="adminScreen" style="max-width: 650px;">
+<div class="container hidden" id="adminScreen" style="max-width: 700px;">
     <h1>Admin Bereich</h1>
+    <div id="adminStatusMsg" class="status-info">Bereit.</div>
     
     <h2>Termine verwalten</h2>
-    <div class="add-date-box">
-        <input type="date" id="newDateInput">
-        <button onclick="addDate()">+ Hinzufügen</button>
+    <div class="form-box">
+        <div class="inline-row" style="margin-bottom: 8px;">
+            <input type="date" id="newDateInput">
+            <input type="text" id="newNoteInput" placeholder="Zusatz (z.B. Vierteljahresgespräch)">
+        </div>
+        <button onclick="addDate()">+ Termin hinzufügen</button>
     </div>
-    <div id="adminStatusMsg" class="status-info">Bereit.</div>
-    <div id="adminDateList" style="margin-bottom: 20px;">Lade Termine...</div>
+    <div id="adminDateList" style="margin-bottom: 15px;">Lade Termine...</div>
+
+    <h2>Für Person abstimmen</h2>
+    <div class="form-box">
+        <input type="text" id="proxyNameInput" placeholder="Name der Person (z.B. Max Mustermann)">
+        <div class="inline-row">
+            <select id="proxyDateSelect"></select>
+            <button class="btn-yes" onclick="proxyVote('Kann')">Kann</button>
+            <button class="btn-no" onclick="proxyVote('Kann nicht')">Kann nicht</button>
+        </div>
+    </div>
+
+    <h2>Sammel-Erinnerung & Push</h2>
+    <div class="form-box">
+        <select id="reminderDateSelect" onchange="updateMissingList()"></select>
+        <input type="text" id="ntfyTopicInput" placeholder="ntfy Topic (z.B. pr-planung-erinnerung)" onchange="saveNtfyTopic()">
+        <div id="missingInfo" style="font-size: 13px; color: #374151; margin-bottom: 10px;">Lade Daten...</div>
+        <div class="inline-row" style="margin-bottom: 8px;">
+            <button class="btn-purple" onclick="sendNtfyBatchPush()">🔔 Sammel-Push senden (ntfy)</button>
+            <button onclick="sendReminderEmail()">✉️ Sammel-E-Mail senden</button>
+        </div>
+        <button class="btn-small" style="width:100%; margin:0; background:#475569;" onclick="copyReminderText()">Text kopieren (WhatsApp/Teams)</button>
+    </div>
 
     <h2>Rückmeldungen</h2>
     <div id="adminData">Lade Daten...</div>
 </div>
 
+<div class="version-tag">PR-Planung v2.1</div>
+
 <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbwvaF0vydA8Jc8FbOdBUnFzyLqFk2FH3dOiBqkNpzzTqgsli_YZILwr6uVtt9TGN0bq/exec";
+    const DEFAULT_NTFY_TOPIC = "pr-planung-erinnerung";
     let currentUser = "";
+    let cachedDates = [];
+    let cachedAdminRows = [];
+    let cachedMembers = [];
+
+    window.addEventListener("DOMContentLoaded", () => {
+        const savedTopic = localStorage.getItem("pr_ntfy_topic") || DEFAULT_NTFY_TOPIC;
+        const topicInput = document.getElementById("ntfyTopicInput");
+        if (topicInput) topicInput.value = savedTopic;
+    });
+
+    function getNtfyTopic() {
+        const input = document.getElementById("ntfyTopicInput");
+        const val = (input && input.value.trim()) ? input.value.trim() : (localStorage.getItem("pr_ntfy_topic") || DEFAULT_NTFY_TOPIC);
+        return val;
+    }
+
+    function saveNtfyTopic() {
+        localStorage.setItem("pr_ntfy_topic", getNtfyTopic());
+    }
 
     function apiFetch(paramsStr) {
         const sep = paramsStr.includes("?") ? "&" : "?";
@@ -114,7 +163,6 @@
     function login() {
         currentUser = document.getElementById("userName").value.trim();
         if (currentUser === "") {
-            showAdminStatus("Bitte geben Sie einen Namen ein.", true);
             alert("Bitte geben Sie einen Namen ein.");
             return;
         }
@@ -127,8 +175,7 @@
             }
             document.getElementById("loginScreen").classList.add("hidden");
             document.getElementById("adminScreen").classList.remove("hidden");
-            loadAdminDates();
-            loadAdminData();
+            refreshAdminAll();
         } else {
             document.getElementById("loginScreen").classList.add("hidden");
             document.getElementById("userScreen").classList.remove("hidden");
@@ -144,148 +191,337 @@
         return `${parts[2]}.${parts[1]}.${parts[0]}`;
     }
 
-    // Wandelt TT.MM.JJJJ in einen Zeitstempel zum chronologischen Sortieren um
+    function normalizeDateItem(item) {
+        if (typeof item === "string") return { date: item, note: "" };
+        return { date: item.date || "", note: item.note || "" };
+    }
+
     function parseGermanDateToTimestamp(dateStr) {
         if (!dateStr) return Number.MAX_SAFE_INTEGER;
         const match = String(dateStr).trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
         if (match) {
-            const day = parseInt(match[1], 10);
-            const month = parseInt(match[2], 10) - 1;
-            const year = parseInt(match[3], 10);
-            return new Date(year, month, day).getTime();
+            return new Date(parseInt(match[3], 10), parseInt(match[2], 10) - 1, parseInt(match[1], 10)).getTime();
         }
         const fallback = new Date(dateStr).getTime();
         return isNaN(fallback) ? Number.MAX_SAFE_INTEGER : fallback;
+    }
+
+    function sortDateItems(items) {
+        return [...items].sort((a, b) => parseGermanDateToTimestamp(a.date) - parseGermanDateToTimestamp(b.date));
     }
 
     function sortGermanDates(dates) {
         return [...dates].sort((a, b) => parseGermanDateToTimestamp(a) - parseGermanDateToTimestamp(b));
     }
 
-    function loadAdminDates() {
+    function escapeAttr(str) {
+        return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+    }
+
+    function refreshAdminAll() {
+        Promise.all([
+            apiFetch("?action=getDates").then(r => r.json()).catch(() => []),
+            apiFetch("?action=getAdmin").then(r => r.json()).catch(() => []),
+            apiFetch("?action=getMembers").then(r => r.json()).catch(() => [])
+        ]).then(([rawDates, adminData, members]) => {
+            cachedDates = Array.isArray(rawDates) ? sortDateItems(rawDates.map(normalizeDateItem)) : [];
+            cachedAdminRows = Array.isArray(adminData) ? adminData : [];
+            cachedMembers = Array.isArray(members) ? members : [];
+
+            renderAdminDates();
+            renderDateSelects();
+            renderAdminTable();
+            updateMissingList();
+        });
+    }
+
+    function renderAdminDates() {
         const listDiv = document.getElementById("adminDateList");
-        listDiv.innerHTML = "Lade Termine...";
-        apiFetch("?action=getDates")
-            .then(res => {
-                if (!res.ok) throw new Error("HTTP " + res.status);
-                return res.text();
-            })
-            .then(txt => {
-                const rawDates = JSON.parse(txt);
-                if (!Array.isArray(rawDates) || rawDates.length === 0) {
-                    listDiv.innerHTML = "<p style='color:#6b7280; font-style:italic;'>Keine Termine vorhanden.</p>";
-                    return;
-                }
-                const dates = sortGermanDates(rawDates);
-                let html = "";
-                dates.forEach(date => {
-                    html += `
-                        <div class="admin-date-row">
-                            <span style="font-weight: bold;">${date}</span>
-                            <div>
-                                <button class="btn-small btn-edit" onclick="editDate('${date}')">Ändern</button>
-                                <button class="btn-small btn-no" onclick="deleteDate('${date}')">Löschen</button>
-                            </div>
-                        </div>
-                    `;
-                });
-                listDiv.innerHTML = html;
-            })
-            .catch(err => {
-                console.error("loadAdminDates error:", err);
-                listDiv.innerHTML = "Fehler beim Laden der Termine.";
-                showAdminStatus("Fehler beim Laden der Termine: " + (err && err.message ? err.message : err), true);
-            });
+        if (cachedDates.length === 0) {
+            listDiv.innerHTML = "<p style='color:#6b7280; font-style:italic;'>Keine Termine vorhanden.</p>";
+            return;
+        }
+        let html = "";
+        cachedDates.forEach(item => {
+            const noteHtml = item.note ? `<div class="date-note">${item.note}</div>` : "";
+            html += `
+                <div class="admin-date-row">
+                    <div>
+                        <span style="font-weight: bold;">${item.date}</span>
+                        ${noteHtml}
+                    </div>
+                    <div>
+                        <button class="btn-small btn-edit" onclick="editDate('${escapeAttr(item.date)}', '${escapeAttr(item.note)}')">Ändern</button>
+                        <button class="btn-small btn-no" onclick="deleteDate('${escapeAttr(item.date)}')">Löschen</button>
+                    </div>
+                </div>
+            `;
+        });
+        listDiv.innerHTML = html;
+    }
+
+    function renderDateSelects() {
+        const proxySel = document.getElementById("proxyDateSelect");
+        const remSel = document.getElementById("reminderDateSelect");
+        const prevRem = remSel.value;
+
+        let opts = "";
+        cachedDates.forEach(item => {
+            const label = item.note ? `${item.date} – ${item.note}` : item.date;
+            opts += `<option value="${item.date}">${label}</option>`;
+        });
+        proxySel.innerHTML = opts || `<option value="">Keine Termine</option>`;
+        remSel.innerHTML = opts || `<option value="">Keine Termine</option>`;
+        if (prevRem && cachedDates.some(d => d.date === prevRem)) {
+            remSel.value = prevRem;
+        }
     }
 
     function addDate() {
         const rawDate = document.getElementById("newDateInput").value;
+        const note = document.getElementById("newNoteInput").value.trim();
         if (!rawDate) {
             showAdminStatus("Bitte wählen Sie ein Datum aus.", true);
             return;
         }
         const formattedDate = formatToGermanDate(rawDate);
-        document.getElementById("adminDateList").innerHTML = "Speichere...";
+        showAdminStatus(`Speichere Termin ${formattedDate}...`);
         
-        apiFetch(`?action=addDate&date=${encodeURIComponent(formattedDate)}`)
-            .then(res => {
-                if (!res.ok) throw new Error("HTTP " + res.status);
-                return res.text();
-            })
-            .then(txt => {
-                const data = JSON.parse(txt);
+        apiFetch(`?action=addDate&date=${encodeURIComponent(formattedDate)}&note=${encodeURIComponent(note)}`)
+            .then(res => res.json())
+            .then(() => {
                 document.getElementById("newDateInput").value = "";
-                showAdminStatus(`Termin ${data.date || formattedDate} hinzugefügt.`);
-                loadAdminDates();
+                document.getElementById("newNoteInput").value = "";
+                showAdminStatus(`Termin ${formattedDate} hinzugefügt.`);
+                refreshAdminAll();
             })
-            .catch(err => {
-                console.error("addDate error:", err);
-                showAdminStatus("Fehler beim Hinzufügen: " + (err && err.message ? err.message : err), true);
-                loadAdminDates();
-            });
+            .catch(err => showAdminStatus("Fehler beim Hinzufügen: " + err.message, true));
     }
 
-    function editDate(oldDate) {
+    function editDate(oldDate, oldNote) {
         const newDate = prompt("Neues Datum eingeben (Format TT.MM.JJJJ):", oldDate);
-        if (!newDate || newDate.trim() === "" || newDate.trim() === oldDate) return;
+        if (!newDate || newDate.trim() === "") return;
+        const newNote = prompt("Textzusatz/Hinweis (leer lassen zum Entfernen):", oldNote || "");
+        if (newNote === null) return;
 
-        document.getElementById("adminDateList").innerHTML = "Aktualisiere...";
-        apiFetch(`?action=editDate&oldDate=${encodeURIComponent(oldDate)}&newDate=${encodeURIComponent(newDate.trim())}`)
-            .then(res => {
-                if (!res.ok) throw new Error("HTTP " + res.status);
-                return res.text();
-            })
+        showAdminStatus(`Aktualisiere ${oldDate}...`);
+        apiFetch(`?action=editDate&oldDate=${encodeURIComponent(oldDate)}&newDate=${encodeURIComponent(newDate.trim())}&note=${encodeURIComponent(newNote.trim())}`)
+            .then(res => res.json())
             .then(() => {
-                showAdminStatus(`Termin von ${oldDate} auf ${newDate.trim()} geändert.`);
-                loadAdminDates();
-                loadAdminData();
+                showAdminStatus(`Termin ${newDate.trim()} aktualisiert.`);
+                refreshAdminAll();
             })
-            .catch(err => {
-                console.error("editDate error:", err);
-                showAdminStatus("Fehler beim Ändern: " + (err && err.message ? err.message : err), true);
-                loadAdminDates();
-            });
+            .catch(err => showAdminStatus("Fehler beim Ändern: " + err.message, true));
     }
 
     function deleteDate(date) {
         showAdminStatus(`Lösche Termin ${date}...`);
-        document.getElementById("adminDateList").innerHTML = "Lösche...";
-
-        let httpStatus = 0;
         apiFetch(`?action=deleteDate&date=${encodeURIComponent(date)}`)
-            .then(res => {
-                httpStatus = res.status;
-                return res.text().then(txt => ({ ok: res.ok, status: res.status, txt }));
-            })
-            .then(({ ok, status, txt }) => {
-                if (!ok) {
-                    showAdminStatus(`HTTP ${status}: ${txt.slice(0, 180)}`, true);
-                    loadAdminDates();
-                    return;
-                }
-                let data;
-                try {
-                    data = JSON.parse(txt);
-                } catch (e) {
-                    showAdminStatus(`Ungültige Antwort (HTTP ${status}): "${txt.slice(0, 180)}"`, true);
-                    loadAdminDates();
-                    return;
-                }
+            .then(res => res.json())
+            .then(data => {
                 if (data.error) {
                     showAdminStatus("Skriptfehler: " + data.error, true);
                 } else {
-                    showAdminStatus(
-                        `Gelöscht (${data.delDate}): ${data.deletedTermine} Termin(e) in "${data.sheetTermineName}", ${data.deletedAntworten} Rückmeldung(en) in "${data.sheetAntwortenName}".`
-                    );
+                    showAdminStatus(`Gelöscht (${data.delDate}): ${data.deletedTermine} Termin(e), ${data.deletedAntworten} Rückmeldung(en).`);
                 }
-                loadAdminDates();
-                loadAdminData();
+                refreshAdminAll();
             })
-            .catch(err => {
-                console.error("deleteDate error:", err);
-                showAdminStatus(`Fehler beim Löschen (HTTP ${httpStatus}): ` + (err && err.message ? err.message : err), true);
-                loadAdminDates();
-            });
+            .catch(err => showAdminStatus("Fehler beim Löschen: " + err.message, true));
+    }
+
+    function proxyVote(status) {
+        const name = document.getElementById("proxyNameInput").value.trim();
+        const date = document.getElementById("proxyDateSelect").value;
+        if (!name || !date) {
+            showAdminStatus("Bitte Namen und Termin für die stellvertretende Abstimmung angeben.", true);
+            return;
+        }
+        showAdminStatus(`Speichere "${status}" für ${name} am ${date}...`);
+        apiFetch(`?action=save&name=${encodeURIComponent(name)}&date=${encodeURIComponent(date)}&status=${encodeURIComponent(status)}`)
+            .then(res => res.json())
+            .then(() => {
+                showAdminStatus(`Für ${name} am ${date} "${status}" gespeichert.`);
+                document.getElementById("proxyNameInput").value = "";
+                refreshAdminAll();
+            })
+            .catch(err => showAdminStatus("Fehler beim Speichern: " + err.message, true));
+    }
+
+    function deleteVote(name, date) {
+        showAdminStatus(`Entferne Eintrag von ${name} am ${date}...`);
+        apiFetch(`?action=deleteVote&name=${encodeURIComponent(name)}&date=${encodeURIComponent(date)}`)
+            .then(res => res.json())
+            .then(() => {
+                showAdminStatus(`Eintrag von ${name} am ${date} entfernt.`);
+                refreshAdminAll();
+            })
+            .catch(err => showAdminStatus("Fehler beim Entfernen: " + err.message, true));
+    }
+
+    function getMissingForDate(targetDate) {
+        const votedNames = new Set();
+        const knownNames = new Set();
+
+        for (let i = 1; i < cachedAdminRows.length; i++) {
+            const name = String(cachedAdminRows[i][1] || "").trim();
+            const terminRaw = cachedAdminRows[i][2];
+            let terminFormatiert = String(terminRaw || "").trim();
+            if (terminFormatiert.includes("T")) {
+                const tDate = new Date(terminFormatiert);
+                terminFormatiert = ("0" + tDate.getDate()).slice(-2) + "." + ("0" + (tDate.getMonth() + 1)).slice(-2) + "." + tDate.getFullYear();
+            }
+            if (name) knownNames.add(name);
+            if (terminFormatiert === targetDate && name) votedNames.add(name);
+        }
+
+        const baseList = cachedMembers.length > 0
+            ? cachedMembers
+            : Array.from(knownNames).map(n => ({ name: n, email: "" }));
+
+        return baseList.filter(m => !votedNames.has(m.name));
+    }
+
+    function updateMissingList() {
+        const targetDate = document.getElementById("reminderDateSelect").value;
+        const infoDiv = document.getElementById("missingInfo");
+        if (!targetDate) {
+            infoDiv.textContent = "Kein Termin ausgewählt.";
+            return;
+        }
+        const missing = getMissingForDate(targetDate);
+        if (missing.length === 0) {
+            infoDiv.innerHTML = `<span style="color:#059669; font-weight:bold;">Alle bekannten Personen haben für ${targetDate} bereits abgestimmt!</span>`;
+            return;
+        }
+        const names = missing.map(m => m.name).join(", ");
+        const emailCount = missing.filter(m => m.email).length;
+        infoDiv.innerHTML = `<strong>Noch offen (${missing.length}):</strong> ${names}<br><span style="color:#6b7280;">Hinterlegte E-Mails: ${emailCount}</span>`;
+    }
+
+    function sendNtfyBatchPush() {
+        const targetDate = document.getElementById("reminderDateSelect").value;
+        const item = cachedDates.find(d => d.date === targetDate);
+        const missing = getMissingForDate(targetDate);
+        const topic = getNtfyTopic();
+        saveNtfyTopic();
+
+        if (!targetDate) {
+            showAdminStatus("Kein Termin ausgewählt.", true);
+            return;
+        }
+        if (missing.length === 0) {
+            showAdminStatus("Keine offenen Rückmeldungen – kein Sammel-Push nötig.");
+            return;
+        }
+
+        const noteText = item && item.note ? ` (${item.note})` : "";
+        const namesList = missing.map(m => m.name).join(", ");
+
+        fetch("https://ntfy.sh", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                topic: topic,
+                title: `📅 PR-Termin ${targetDate}${noteText} – Rückmeldung offen`,
+                message: `Es fehlt noch die Rückmeldung von (${missing.length}): ${namesList}`,
+                click: window.location.href,
+                priority: 4,
+                tags: ["calendar", "bell"]
+            })
+        })
+        .then(res => {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            showAdminStatus(`Sammel-Push an Topic "${topic}" für ${missing.length} Person(en) gesendet!`);
+        })
+        .catch(err => showAdminStatus("Fehler beim Sammel-Push: " + err.message, true));
+    }
+
+    function copyReminderText() {
+        const targetDate = document.getElementById("reminderDateSelect").value;
+        const item = cachedDates.find(d => d.date === targetDate);
+        const missing = getMissingForDate(targetDate);
+        if (missing.length === 0) {
+            showAdminStatus("Keine offenen Rückmeldungen für diesen Termin.");
+            return;
+        }
+        const noteText = item && item.note ? ` (${item.note})` : "";
+        const text = `Erinnerung PR-Sitzung am ${targetDate}${noteText}: Es fehlt noch die Rückmeldung von: ${missing.map(m => m.name).join(", ")}. Bitte tragt euch in der App ein: ${window.location.href}`;
+        navigator.clipboard.writeText(text)
+            .then(() => showAdminStatus("Erinnerungstext in die Zwischenablage kopiert!"))
+            .catch(() => prompt("Text kopieren:", text));
+    }
+
+    function sendReminderEmail() {
+        const targetDate = document.getElementById("reminderDateSelect").value;
+        const item = cachedDates.find(d => d.date === targetDate);
+        const missing = getMissingForDate(targetDate);
+        const emails = missing.map(m => m.email).filter(Boolean);
+
+        if (emails.length === 0) {
+            showAdminStatus("Keine E-Mail-Adressen für die offenen Personen hinterlegt (Blatt 'Mitarbeiter' in Spalte A=Name, B=E-Mail pflegen).", true);
+            return;
+        }
+        showAdminStatus(`Sende Sammel-Erinnerung an ${emails.length} Empfänger...`);
+        apiFetch(`?action=sendReminder&date=${encodeURIComponent(targetDate)}&note=${encodeURIComponent(item ? item.note : "")}&emails=${encodeURIComponent(emails.join(","))}&appUrl=${encodeURIComponent(window.location.href)}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) showAdminStatus("Fehler: " + data.error, true);
+                else showAdminStatus(`Sammel-E-Mail erfolgreich an ${data.count} Person(en) gesendet!`);
+            })
+            .catch(err => showAdminStatus("Fehler beim E-Mail-Versand: " + err.message, true));
+    }
+
+    function renderAdminTable() {
+        const datesMap = {};
+        const noteMap = {};
+        cachedDates.forEach(item => { noteMap[item.date] = item.note; });
+
+        for (let i = 1; i < cachedAdminRows.length; i++) {
+            const name = cachedAdminRows[i][1];
+            const terminRaw = cachedAdminRows[i][2];
+            const status = cachedAdminRows[i][3];
+
+            let terminFormatiert = terminRaw;
+            if (typeof terminRaw === "string" && terminRaw.includes("T")) {
+                const tDate = new Date(terminRaw);
+                terminFormatiert = ("0" + tDate.getDate()).slice(-2) + "." + ("0" + (tDate.getMonth() + 1)).slice(-2) + "." + tDate.getFullYear();
+            }
+
+            if (!datesMap[terminFormatiert]) datesMap[terminFormatiert] = {};
+            datesMap[terminFormatiert][name] = status;
+        }
+
+        const sortedTermine = sortGermanDates(Object.keys(datesMap));
+        let html = "<table><tr><th style='width: 130px;'>Termin</th><th>Rückmeldungen</th></tr>";
+        
+        for (let termin of sortedTermine) {
+            const kannList = [];
+            const kannNichtList = [];
+
+            for (let person in datesMap[termin]) {
+                const rowHtml = `<div class="person-line"><span>${person}</span><button class="btn-remove-vote" title="Entfernen" onclick="deleteVote('${escapeAttr(person)}', '${escapeAttr(termin)}')">✕</button></div>`;
+                if (datesMap[termin][person] === "Kann") kannList.push(rowHtml);
+                else kannNichtList.push(rowHtml);
+            }
+
+            const noteHtml = noteMap[termin] ? `<div class="date-note">${noteMap[termin]}</div>` : "";
+            const kannHtml = kannList.length > 0 ? kannList.join("") : "<span style='color: #9ca3af; font-style: italic;'>Niemand</span>";
+            const kannNichtHtml = kannNichtList.length > 0 ? kannNichtList.join("") : "<span style='color: #9ca3af; font-style: italic;'>Niemand</span>";
+
+            html += `<tr>
+                <td><div style="font-weight: bold;">${termin}</div>${noteHtml}</td>
+                <td>
+                    <div style="color: #10b981; font-weight: bold; margin-bottom: 5px;">Kann (${kannList.length}):</div>
+                    <div style="margin-bottom: 12px;">${kannHtml}</div>
+                    <details>
+                        <summary style="color: #ef4444; font-weight: bold;">Kann nicht (${kannNichtList.length})</summary>
+                        <div style="margin-top: 6px; color: #4b5563;">${kannNichtHtml}</div>
+                    </details>
+                </td>
+            </tr>`;
+        }
+        html += "</table>";
+        document.getElementById("adminData").innerHTML = html;
     }
 
     function loadDates() {
@@ -296,104 +532,50 @@
         .then(([rawDates, userVotes]) => {
             const list = document.getElementById("dateList");
             list.innerHTML = "";
-            if(!Array.isArray(rawDates) || rawDates.length === 0) {
+            if (!Array.isArray(rawDates) || rawDates.length === 0) {
                 list.innerHTML = "<p>Aktuell keine Termine geplant.</p>";
                 return;
             }
-            const dates = sortGermanDates(rawDates);
-            dates.forEach(date => {
-                let vote = userVotes[date]; 
-                list.innerHTML += renderCard(date, vote);
+            const dates = sortDateItems(rawDates.map(normalizeDateItem));
+            dates.forEach(item => {
+                const vote = userVotes[item.date];
+                list.innerHTML += renderCard(item.date, item.note, vote);
             });
         })
-        .catch(error => {
+        .catch(() => {
             document.getElementById("dateList").innerHTML = "Fehler beim Laden der Termine.";
         });
     }
 
-    function renderCard(date, vote) {
-        let isKann = vote === 'Kann';
-        let isKannNicht = vote === 'Kann nicht';
+    function renderCard(date, note, vote) {
+        const isKann = vote === "Kann";
+        const isKannNicht = vote === "Kann nicht";
         
-        let btnYesStyle = isKann ? "background-color: #059669; box-shadow: inset 0 0 0 3px rgba(0,0,0,0.3);" : "";
-        let btnNoStyle = isKannNicht ? "background-color: #dc2626; box-shadow: inset 0 0 0 3px rgba(0,0,0,0.3);" : "";
+        const btnYesStyle = isKann ? "background-color: #059669; box-shadow: inset 0 0 0 3px rgba(0,0,0,0.3);" : "";
+        const btnNoStyle = isKannNicht ? "background-color: #dc2626; box-shadow: inset 0 0 0 3px rgba(0,0,0,0.3);" : "";
         let statusText = vote ? `<div style="font-size: 13px; color: #10b981; margin-top: 5px; font-weight:bold;">Ihre Wahl: ${vote}</div>` : "";
         if (isKannNicht) statusText = `<div style="font-size: 13px; color: #ef4444; margin-top: 5px; font-weight:bold;">Ihre Wahl: ${vote}</div>`;
+        const noteHtml = note ? `<div class="date-note">${note}</div>` : "";
 
         return `
             <div class="date-card" id="card-${date}">
                 <div>
-                    <span style="font-weight: bold; font-size: 18px;">${date}</span>
+                    <span style="font-weight: bold; font-size: 17px;">${date}</span>
+                    ${noteHtml}
                     ${statusText}
                 </div>
-                <div class="btn-group" style="width: 55%; display: flex; justify-content: space-between;">
-                    <button class="btn-yes" style="${btnYesStyle}" onclick="saveStatus('${date}', 'Kann')">Kann</button>
-                    <button class="btn-no" style="${btnNoStyle}" onclick="saveStatus('${date}', 'Kann nicht')">Kann nicht</button>
+                <div class="btn-group" style="min-width: 175px; display: flex; justify-content: space-between;">
+                    <button class="btn-yes" style="${btnYesStyle}" onclick="saveStatus('${escapeAttr(date)}', '${escapeAttr(note)}', 'Kann')">Kann</button>
+                    <button class="btn-no" style="${btnNoStyle}" onclick="saveStatus('${escapeAttr(date)}', '${escapeAttr(note)}', 'Kann nicht')">Kann nicht</button>
                 </div>
             </div>
         `;
     }
 
-    function saveStatus(date, status) {
-        document.getElementById(`card-${date}`).outerHTML = renderCard(date, status);
+    function saveStatus(date, note, status) {
+        document.getElementById(`card-${date}`).outerHTML = renderCard(date, note, status);
         apiFetch(`?action=save&name=${encodeURIComponent(currentUser)}&date=${encodeURIComponent(date)}&status=${encodeURIComponent(status)}`)
             .catch(err => console.error("Speicherfehler", err));
-    }
-
-    function loadAdminData() {
-        apiFetch("?action=getAdmin")
-            .then(response => response.json())
-            .then(data => {
-                const datesMap = {};
-
-                for(let i = 1; i < data.length; i++) {
-                    let name = data[i][1];
-                    let terminRaw = data[i][2];
-                    let status = data[i][3];
-
-                    let terminFormatiert = terminRaw;
-                    if (typeof terminRaw === 'string' && terminRaw.includes('T')) {
-                        let tDate = new Date(terminRaw);
-                        terminFormatiert = ("0" + tDate.getDate()).slice(-2) + "." + ("0" + (tDate.getMonth() + 1)).slice(-2) + "." + tDate.getFullYear();
-                    }
-
-                    if (!datesMap[terminFormatiert]) datesMap[terminFormatiert] = {};
-                    datesMap[terminFormatiert][name] = status;
-                }
-
-                const sortedTermine = sortGermanDates(Object.keys(datesMap));
-                let html = "<table><tr><th style='width: 120px;'>Termin</th><th>Rückmeldungen</th></tr>";
-                
-                for (let termin of sortedTermine) {
-                    let kannList = [];
-                    let kannNichtList = [];
-
-                    for (let person in datesMap[termin]) {
-                        if (datesMap[termin][person] === "Kann") kannList.push(person);
-                        else kannNichtList.push(person);
-                    }
-
-                    let kannHtml = kannList.length > 0 ? kannList.join("<br>") : "<span style='color: #9ca3af; font-style: italic;'>Niemand</span>";
-                    let kannNichtHtml = kannNichtList.length > 0 ? kannNichtList.join("<br>") : "<span style='color: #9ca3af; font-style: italic;'>Niemand</span>";
-
-                    html += `<tr>
-                        <td style="font-weight: bold;">${termin}</td>
-                        <td>
-                            <div style="color: #10b981; font-weight: bold; margin-bottom: 5px;">Kann (${kannList.length}):</div>
-                            <div style="margin-bottom: 15px; line-height: 1.5;">${kannHtml}</div>
-                            <details>
-                                <summary style="color: #ef4444; font-weight: bold;">Kann nicht (${kannNichtList.length})</summary>
-                                <div style="margin-top: 8px; line-height: 1.5; color: #4b5563;">${kannNichtHtml}</div>
-                            </details>
-                        </td>
-                    </tr>`;
-                }
-                html += "</table>";
-                document.getElementById("adminData").innerHTML = html;
-            })
-            .catch(error => {
-                document.getElementById("adminData").innerHTML = "Fehler beim Abrufen der Daten.";
-            });
     }
 </script>
 </body>
