@@ -1,0 +1,35 @@
+name: PR Push Erinnerung
+
+on:
+  workflow_dispatch:
+    inputs:
+      termin:
+        description: "PR-Termin (TT.MM.JJJJ)"
+        required: false
+        default: ""
+      offen:
+        description: "Offene Personen (kommagetrennt)"
+        required: false
+        default: ""
+
+jobs:
+  send-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repo auschecken
+        uses: actions/checkout@v4
+
+      - name: Node.js einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: firebase-admin installieren
+        run: npm install firebase-admin
+
+      - name: Push senden
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TERMIN: ${{ github.event.inputs.termin }}
+          OFFEN: ${{ github.event.inputs.offen }}
+        run: node send_pr_push.js
