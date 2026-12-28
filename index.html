@@ -123,10 +123,10 @@
     <div id="adminData" onclick="handleRemoveVoteClick(event)">Lade Daten...</div>
 </div>
 
-<div class="version-tag">PR-Planung v2.9</div>
+<div class="version-tag">PR-Planung v2.11</div>
 
 <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycby3v5O71YBZw9hEYDVztz4HqI2QqAUQc2m8KCXyBtrx0TtXNmWpcpKw1bktfcE9ccCt/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbwDAf3j9tfTBMyeM4CNxaKI01RjNVtwopyr6Yz-Jv8XqjBo2ikGeG-2kMj3LTbbA3U4/exec";
     const DEFAULT_NTFY_TOPIC = "pr-planung-erinnerung";
     let currentUser = "";
     let cachedDates = [];
@@ -539,23 +539,17 @@
 
         const noteText = item && item.note ? ` (${item.note})` : "";
         const namesList = missing.map(m => m.name).join(", ");
-        const safeTitle = `PR-Termin ${targetDate}${noteText} - Rueckmeldung offen`.replace(/[^\x20-\x7E]/g, "");
-        const url = `https://ntfy.sh/${encodeURIComponent(topic)}`;
+        const title = `PR-Termin ${targetDate}${noteText} - Rueckmeldung offen`;
+        const message = `Es fehlt noch die Rueckmeldung von (${missing.length}): ${namesList}`;
 
-        fetch(url, {
-            method: "POST",
-            headers: {
-                "Title": safeTitle,
-                "Priority": "high",
-                "Tags": "calendar,bell"
-            },
-            body: `Es fehlt noch die Rückmeldung von (${missing.length}): ${namesList}`
-        })
-        .then(res => {
-            if (!res.ok) throw new Error("HTTP " + res.status);
-            showAdminStatus(`Sammel-Push an Topic "${topic}" für ${missing.length} Person(en) gesendet!`);
-        })
-        .catch(err => showAdminStatus("Fehler beim Sammel-Push: " + err.message, true));
+        showAdminStatus(`Sende Sammel-Push an Topic "${topic}"...`);
+        apiFetch(`?action=sendPush&topic=${encodeURIComponent(topic)}&title=${encodeURIComponent(title)}&message=${encodeURIComponent(message)}&clickUrl=${encodeURIComponent(window.location.href)}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) showAdminStatus("Fehler beim Sammel-Push: " + data.error, true);
+                else showAdminStatus(`Sammel-Push an Topic "${topic}" für ${missing.length} Person(en) gesendet!`);
+            })
+            .catch(err => showAdminStatus("Fehler beim Sammel-Push: " + err.message, true));
     }
 
     function copyReminderText() {
