@@ -45,6 +45,8 @@
         .inline-row { display: flex; gap: 8px; flex-wrap: wrap; }
         .inline-row > * { flex: 1; min-width: 140px; margin: 0; }
         .status-info { font-size: 13px; padding: 10px 12px; border-radius: 6px; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; margin-bottom: 12px; word-break: break-word; }
+        .push-box { background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 8px; padding: 12px; margin-top: 18px; }
+        .push-status { font-size: 13px; color: #4c1d95; margin-bottom: 8px; }
         .person-line { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; gap: 6px; }
         .version-tag { margin-top: 16px; font-size: 11px; color: #9ca3af; text-align: center; }
     </style>
@@ -67,6 +69,18 @@
     <h1 id="greeting"></h1>
     <p>Bitte geben Sie Ihre Verfügbarkeit für die kommenden Termine an. Sie können Ihre Auswahl jederzeit ändern:</p>
     <div id="dateList">Lade Termine...</div>
+
+    <div class="push-box">
+        <div style="font-weight: bold; color: #5b21b6; margin-bottom: 4px;">Push-Benachrichtigungen</div>
+        <div id="userPushStatus" class="push-status">Noch nicht auf diesem Gerät aktiviert.</div>
+        <div class="inline-row" style="margin-bottom: 8px;">
+            <button type="button" class="btn-purple" onclick="enableUserPush()">🔔 Push aktivieren</button>
+            <button type="button" class="btn-small" style="margin:0; background:#475569;" onclick="copyPushTopic()">Topic kopieren</button>
+        </div>
+        <a id="ntfySubscribeLink" href="https://ntfy.sh/pr-planung-erinnerung" target="_blank" rel="noopener" style="display:block; text-align:center; font-size:13px; color:#5b21b6; font-weight:bold;">
+            In ntfy öffnen / abonnieren (pr-planung-erinnerung)
+        </a>
+    </div>
 </div>
 
 <div class="container hidden" id="adminScreen" style="max-width: 700px;">
@@ -109,7 +123,7 @@
     <div id="adminData" onclick="handleRemoveVoteClick(event)">Lade Daten...</div>
 </div>
 
-<div class="version-tag">PR-Planung v2.6</div>
+<div class="version-tag">PR-Planung v2.7</div>
 
 <script>
     const API_URL = "https://script.google.com/macros/s/AKfycby3v5O71YBZw9hEYDVztz4HqI2QqAUQc2m8KCXyBtrx0TtXNmWpcpKw1bktfcE9ccCt/exec";
@@ -123,8 +137,83 @@
         const savedTopic = localStorage.getItem("pr_ntfy_topic") || DEFAULT_NTFY_TOPIC;
         const topicInput = document.getElementById("ntfyTopicInput");
         if (topicInput) topicInput.value = savedTopic;
+        syncPushUI();
         checkAdminInput();
     });
+
+    function getNtfyTopic() {
+        const input = document.getElementById("ntfyTopicInput");
+        return (input && input.value.trim()) ? input.value.trim() : (localStorage.getItem("pr_ntfy_topic") || DEFAULT_NTFY_TOPIC);
+    }
+
+    function saveNtfyTopic() {
+        localStorage.setItem("pr_ntfy_topic", getNtfyTopic());
+        syncPushUI();
+    }
+
+    function syncPushUI() {
+        const topic = getNtfyTopic();
+        const link = document.getElementById("ntfySubscribeLink");
+        if (link) {
+            link.href = `https://ntfy.sh/${encodeURIComponent(topic)}`;
+            link.textContent = `In ntfy öffnen / abonnieren (${topic})`;
+        }
+
+        const statusEl = document.getElementById("userPushStatus");
+        if (!statusEl) return;
+
+        const optedIn = localStorage.getItem("pr_push_enabled") === "1";
+        const perm = ("Notification" in window) ? Notification.permission : "unsupported";
+
+        if (optedIn && perm === "granted") {
+            statusEl.textContent = `Aktiv auf diesem Gerät (Topic: ${topic}).`;
+        } else if (perm === "denied") {
+            statusEl.textContent = "Browser-Benachrichtigungen sind blockiert. Bitte in den Browser-Einstellungen freigeben.";
+        } else if (optedIn) {
+            statusEl.textContent = `Topic vorgemerkt (${topic}) – bitte zusätzlich in der ntfy-App abonnieren.`;
+        } else {
+            statusEl.textContent = `Noch nicht aktiviert. Topic für ntfy: ${topic}`;
+        }
+    }
+
+    function enableUserPush() {
+        const topic = getNtfyTopic();
+        localStorage.setItem("pr_push_enabled", "1");
+
+        const openNtfy = () => {
+            window.open(`https://ntfy.sh/${encodeURIComponent(topic)}`, "_blank", "noopener");
+        };
+
+        if (!("Notification" in window)) {
+            syncPushUI();
+            openNtfy();
+            return;
+        }
+
+        if (Notification.permission === "granted") {
+            new Notification("PR-Planung Push aktiv", { body: `Abonniere das Topic "${topic}" in ntfy.` });
+            syncPushUI();
+            return;
+        }
+
+        Notification.requestPermission().then(permission => {
+            if (permission === "granted") {
+                new Notification("PR-Planung Push aktiv", { body: `Abonniere das Topic "${topic}" in ntfy.` });
+            }
+            syncPushUI();
+            openNtfy();
+        }).catch(() => {
+            syncPushUI();
+            openNtfy();
+        });
+    }
+
+    function copyPushTopic() {
+        const topic = getNtfyTopic();
+        navigator.clipboard.writeText(topic)
+            .then(() => alert(`Topic "${topic}" wurde kopiert.`))
+            .catch(() => prompt("Topic kopieren:", topic));
+    }
 
     function handleRemoveVoteClick(e) {
         const btn = e.target.closest(".btn-remove-vote");
@@ -136,15 +225,6 @@
         if (person && termin) {
             deleteVote(person, termin);
         }
-    }
-
-    function getNtfyTopic() {
-        const input = document.getElementById("ntfyTopicInput");
-        return (input && input.value.trim()) ? input.value.trim() : (localStorage.getItem("pr_ntfy_topic") || DEFAULT_NTFY_TOPIC);
-    }
-
-    function saveNtfyTopic() {
-        localStorage.setItem("pr_ntfy_topic", getNtfyTopic());
     }
 
     function apiFetch(paramsStr) {
@@ -196,6 +276,7 @@
             document.getElementById("loginScreen").classList.add("hidden");
             document.getElementById("userScreen").classList.remove("hidden");
             document.getElementById("greeting").innerText = "Hallo, " + currentUser;
+            syncPushUI();
             loadDates();
         }
     }
